@@ -52,7 +52,7 @@ jobs:
         run: |
           mkdir Payload
           cp -R build/Build/Products/Release-iphoneos/MDEPassthrough.app Payload/
-          test -d Payload/MDEPassthrough.app/PlugIns/MDEPassthroughExtension.appex
+          test -d Payload/MDEPassthrough.app/Extensions/MDEPassthroughExtension.appex
           ditto -c -k --keepParent Payload QinEQ.ipa
           unzip -tq QinEQ.ipa
 
