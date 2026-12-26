@@ -1,0 +1,64 @@
+name: QinEQ
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - name: Download Source
+        uses: actions/checkout@v4
+        with:
+          repository: satomasahiro2005/ios27-media-device-passthrough
+          ref: 0ed6091ec6e82d5aa9fb4320bef7a083260f6a0f
+          persist-credentials: false
+
+      - name: Setup Xcode
+        run: |
+          set -e
+          APP=$(find /Applications -maxdepth 1 -name 'Xcode_27*.app' | sort | tail -1)
+          if [ -n "$APP" ]; then
+            sudo xcode-select -s "$APP/Contents/Developer"
+          fi
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+          command -v xcodegen || brew install xcodegen
+
+      - name: Configure QinEQ
+        run: |
+          find Sources -type f \( -name "*.swift" -o -name "*.plist" -o -name "*.entitlements" \) -exec sed -i '' 's/ai.nemut.mdepass/com.qhyiii.qineq/g' {} +
+          sed -i '' 's/ai.nemut.mdepass/com.qhyiii.qineq/g' project.yml
+          xcodegen generate
+
+      - name: Build iPhone App
+        run: |
+          xcodebuild \
+            -project MDEPassthrough.xcodeproj \
+            -scheme MDEPassthrough \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            build
+
+      - name: Package IPA
+        run: |
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/MDEPassthrough.app Payload/
+          test -d Payload/MDEPassthrough.app/PlugIns/MDEPassthroughExtension.appex
+          ditto -c -k --keepParent Payload QinEQ.ipa
+          unzip -tq QinEQ.ipa
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: QinEQ-unsigned
+          path: QinEQ.ipa
+          retention-days: 5
